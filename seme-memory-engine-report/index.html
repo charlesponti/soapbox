@@ -5,76 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Seme Memory Engine Report</title>
+<meta name="description" content="What we built, how we measured it, and what the measurements changed about our design.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../components/fonts.css">
 <style>
-/* Layout: one centered column, a 68ch reading measure, tables that scroll inside themselves. */
-/* Palette: warm paper, ink, one oxblood accent used sparingly. Type: serif body, grotesk for labels. */
+/* Soapbox design language (SYSTEM.md §1–3, components/deck.css tokens):
+   pure black, white and the grey scale only, hairlines carry the structure.
+   No gradients, no coloured panels, no shadows. Type is Geist throughout —
+   sans for reading, Geist Mono for eyebrows and data. The single accent
+   (#E4181B) is unused here; emphasis is weight, size, and opacity. */
+/* Layout: one centered column, the shared 65ch reading measure, tables that
+   scroll inside themselves. */
 :root {
-  --bg: #f6f3ec;
-  --fg: #1d1b18;
-  --muted: #6b655b;
-  --rule: #d9d2c4;
-  --accent: #8a2f23;
-  --panel: #ece7db;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #171614;
-    --fg: #ece7dc;
-    --muted: #9c958a;
-    --rule: #3a3731;
-    --accent: #e08a78;
-    --panel: #22201c;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #171614;
-  --fg: #ece7dc;
-  --muted: #9c958a;
-  --rule: #3a3731;
-  --accent: #e08a78;
-  --panel: #22201c;
   color-scheme: dark;
+  --bg: #000;
+  --panel: #0a0a0a;
+  --line: #262626;
+  --faint: #404040;
+  --g2: #666;
+  --g1: #a1a1a1;
+  --fog: #d4d4d4;
+  --ink: #fff;
+  --measure: 65ch;
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --serif: "Geist Serif", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--sans);
 }
+::selection { background: var(--ink); color: #000; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2e2e2e; border: 2px solid #000; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--fg);
-  font: 1.0625rem/1.65 "Source Serif 4", Georgia, "Times New Roman", serif;
+  color: var(--fog);
+  font: 1.0625rem/1.65 var(--sans);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 40px 72px;
+  padding-block: 56px 88px;
 }
-main { max-width: 68ch; margin: 0 auto; }
-.label, th, .meta, figcaption {
-  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
+main { max-width: var(--measure); margin: 0 auto; }
+/* Eyebrows: Geist Mono, uppercase, tracked — the deck .eyebrow voice. */
+.label, th, .meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--g1);
 }
-h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.15; margin: 0.4rem 0 0.6rem; text-wrap: balance; }
-h2 { font-size: 1.4rem; margin: 2.6rem 0 0.6rem; text-wrap: balance; }
-h3 { font-size: 1.1rem; margin: 1.6rem 0 0.4rem; }
+h1 { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; color: var(--ink); margin: 1.25rem 0 1.25rem; text-wrap: balance; }
+h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; color: var(--ink); margin: 3.25rem 0 0.9rem; padding-top: 2.25rem; border-top: 1px solid var(--line); text-wrap: balance; }
+h3 { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); margin: 1.9rem 0 0.5rem; text-wrap: balance; }
 p, li, dd { text-wrap: pretty; }
-.dek { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.4rem; }
-hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
-a { color: var(--accent); }
-code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.9em; }
-.box { background: var(--panel); padding: 1.1rem 1.25rem; border-radius: 4px; }
-.table-wrap { overflow-x: auto; margin: 1rem 0; }
+strong { color: var(--ink); font-weight: 650; }
+.dek { font-size: clamp(1.125rem, 2vw, 1.375rem); line-height: 1.5; color: var(--g1); margin: 0 0 2rem; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+a:hover { background: var(--ink); color: #000; text-decoration-color: var(--ink); }
+code { font-family: var(--mono); font-size: 0.9em; color: var(--ink); }
+/* The short-version box is a deck .diagram panel: hairline border on the
+   near-black panel, depth from the border alone — no radius, no shadow. */
+.box { background: var(--panel); border: 1px solid var(--line); padding: 1.4rem 1.5rem; margin-bottom: 0.5rem; }
+.box p { margin: 0.6rem 0 0; }
+.box p:not(.label) { font-family: var(--serif); font-size: 1.125rem; line-height: 1.6; color: var(--fog); }
+.table-wrap { overflow-x: auto; margin: 1.25rem 0 0; }
 table { border-collapse: collapse; width: 100%; min-width: 560px; font-variant-numeric: tabular-nums; }
-th, td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--rule); text-align: right; vertical-align: top; }
+th, td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
 th:first-child, td:first-child { text-align: left; }
-th { font-weight: 600; }
-tr.focus td { color: var(--accent); }
-figcaption { margin-top: 0.4rem; text-transform: none; letter-spacing: 0; font-size: 0.88rem; }
+th { font-weight: 400; letter-spacing: 0.16em; border-bottom-color: var(--faint); }
+/* Focus rows carry the finding (merge history): ink and weight, never hue. */
+tr.focus td { color: var(--ink); font-weight: 650; background: var(--panel); }
+figcaption { font-size: 13px; line-height: 1.6; color: var(--g2); margin-top: 0.75rem; max-width: 680px; }
 dl { margin: 0; }
-dt { font-weight: 600; margin-top: 0.9rem; }
-dd { margin: 0.15rem 0 0 0; color: var(--fg); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+dt { font-weight: 700; letter-spacing: -0.01em; color: var(--ink); margin-top: 1.1rem; }
+dd { margin: 0.2rem 0 0 0; }
+ol, ul { padding-left: 1.35rem; }
+li { margin-bottom: 0.55rem; }
+li::marker { color: var(--g2); font-family: var(--mono); font-size: 0.85em; }
+.meta { line-height: 1.8; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -253,5 +265,8 @@ dd { margin: 0.15rem 0 0 0; color: var(--fg); }
   <hr>
   <p class="meta">Source: apps/api/evals/longitudinal (the generator, grader, and test runner). Full numbers are in the benchmark README.</p>
 </main>
+<!-- Accent audit (SYSTEM.md §2): no coloured components. The single accent
+     (#E4181B) is unused on this page — emphasis is weight, size, and the
+     hairline table, never hue. -->
 </body>
 </html>
